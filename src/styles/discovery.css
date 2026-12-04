@@ -1,0 +1,26 @@
+.geo-map.leaflet-container {background-color:#e7eee9;background-image:linear-gradient(30deg,transparent 48%,#c7d6cc 49%,transparent 51%),linear-gradient(120deg,transparent 48%,#c7d6cc 49%,transparent 51%);background-size:44px 44px}
+.geo-map .leaflet-marker-icon.way-marker {display:grid;place-items:center;font-size:14px;line-height:1}
+:root {--ink:#173349;--paper:#faf9f6;--accent:#b3263e;--heading:Georgia,"Times New Roman",serif}
+body {background:var(--paper)}
+.app-shell {background:var(--surface)}
+.home-content,.detail-content,.social-content {min-width:0}
+.discovery-heading,.detail-heading,.profile-header {border-radius:var(--radius);background-color:var(--ink);color:white;background-image:repeating-radial-gradient(ellipse at 105% 125%,transparent 0 22px,#ffffff16 23px 24px,transparent 25px 40px);padding:clamp(18px,4vw,40px)}
+.discovery-heading h1,.detail-heading h1,.profile-header h1 {font-family:var(--heading);color:white;font-weight:500;line-height:1.12;letter-spacing:-.035em}
+.discovery-heading .eyebrow,.detail-heading .eyebrow {color:#ffd1d6}
+.discovery-heading .section-subtitle,.profile-header>p,.profile-header .profile-location,.profile-statistics span {color:#e3eaf0}
+.profile-statistics strong {color:white}.profile-header .profile-avatar {border:4px solid #fff;background:#a6243b;color:white}
+.social-tab--active {display:grid;place-items:center}
+.profile-header + .actions {justify-content:center}
+.detail-heading {align-items:center}.detail-heading h1 {margin-bottom:0}
+.creator-card .plain-action {padding:0;border:0;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.route-card {border-color:#d2dce0}.route-card__map {overflow:hidden}
+.route-card__footer {flex-wrap:wrap}.route-card__content,.community-user__info {min-width:0;overflow-wrap:anywhere}
+.filters {margin-bottom:22px}.filters select {cursor:pointer}
+.demo-accounts {border-top:1px solid var(--border);padding-top:14px;margin:18px 0 0}.demo-accounts summary {cursor:pointer;font-weight:650;color:var(--ink)}
+.demo-accounts button {flex:1;text-align:left}.demo-accounts button small {display:block;font-weight:400;margin-top:4px;overflow-wrap:anywhere}
+.login-visual__decoration{pointer-events:none}
+[data-contrast=true] :is(.discovery-heading,.profile-header,.detail-heading) :is(p,small,span:not(.route-status)){color:white}
+[data-contrast=true] :is(.route-card,.community-user,.notification-item,.panel,.creator-card,.detail-stat){border:2px solid #233b4a}
+[data-contrast=true] :is(.route-card__destination,.route-card__description,.route-card__footer,.review-card small,.community-user__info small,.detail-stat small,.demo-hint){color:#263747}
+@media(max-width:420px){.detail-heading{flex-wrap:wrap}.community-user__actions{flex-shrink:0}.discovery-heading h1{font-size:2rem}.bottom-nav__item{padding-inline:1px}.bottom-nav__item span:last-child{font-size:.6rem}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:0s!important}}

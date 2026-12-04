@@ -1,418 +1,58 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  ArrowLeft,
-  Save,
-  MapPin,
-  Route as RouteIcon,
-} from "lucide-react";
-
-import { mockApi } from "../services/mockData";
+import {useEffect,useState} from "react";
+import {Link,useNavigate,useParams} from "react-router-dom";
+import RouteMap from "../components/RouteMap";
 import BottomNav from "../components/BottomNav";
-
-const initialForm = {
-  title: "",
-  start: "",
-  destination: "",
-  description: "",
-  fare: "",
-  distanceKm: "",
-  durationMin: "",
-  category: "Transporte",
-};
-
-function FormularioRuta({ currentUser }) {
-  const { id } = useParams();
-  const navigate = useNavigate();
-
-  const isEditing = Boolean(id);
-
-  const [form, setForm] = useState(initialForm);
-  const [loading, setLoading] = useState(Boolean(id));
-  const [saving, setSaving] = useState(false);
-  const [loadError, setLoadError] = useState("");
-  const [error, setError] = useState("");
-
-  // Si hay un ID en la URL, cargar la ruta para editarla.
-  useEffect(() => {
-    if (!isEditing) return;
-
-    let active = true;
-
-    async function loadRoute() {
-      try {
-        setLoading(true);
-        setLoadError("");
-
-        const route = await mockApi.getRouteById(id);
-
-        // Comprobar que sea una ruta propia.
-        if (route.creatorId !== currentUser.id) {
-          throw new Error(
-            "No tienes permiso para editar esta ruta."
-          );
-        }
-
-        if (!active) return;
-
-        setForm({
-          title: route.title ?? "",
-          start: route.start ?? "",
-          destination: route.destination ?? "",
-          description: route.description ?? "",
-          fare: String(route.fare ?? ""),
-          distanceKm: String(route.distanceKm ?? ""),
-          durationMin: String(route.durationMin ?? ""),
-          category: route.category || "Transporte",
-        });
-      } catch (err) {
-        if (active) {
-          setLoadError(
-            err.message || "No se pudo cargar la ruta."
-          );
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    }
-
-    loadRoute();
-
-    return () => {
-      active = false;
-    };
-  }, [id, isEditing, currentUser.id]);
-
-  function handleChange(event) {
-    const { name, value } = event.target;
-
-    setForm((previousForm) => ({
-      ...previousForm,
-      [name]: value,
-    }));
+import {createRoute,getRouteById,updateRoute} from "../services/routeService";
+import {categories,estimate,places} from "../services/geography";
+import {readPhoto} from "../services/photo";
+export default function FormularioRuta({currentUser}){
+  const {id}=useParams(),navigate=useNavigate();
+  const [points,setPoints]=useState([]),[form,setForm]=useState({title:"",description:"",category:categories[0],photos:[]});
+  const [target,setTarget]=useState("start"),[error,setError]=useState(""),[busy,setBusy]=useState(false),[ready,setReady]=useState(!id);
+  useEffect(()=>{
+    let active=true;
+    if(id)getRouteById(id).then(r=>{
+      if(!active)return;
+      if(r.creatorId!==currentUser.id)throw Error("Solo puedes editar tus rutas.");
+      setPoints(r.waypoints);setForm(r);setTarget("stop");setReady(true);
+    }).catch(e=>active&&setError(e.message));
+    return ()=>{active=false;};
+  },[id,currentUser.id]);
+  function pick(point){
+    if(target==="start"){setPoints([point,...points.slice(1)]);setTarget("end");}
+    else if(target==="end"){setPoints([...(points.length<2?points:points.slice(0,-1)),point]);setTarget("stop");}
+    else setPoints([...points.slice(0,-1),point,points.at(-1)]);
   }
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-
-    setError("");
-
-    if (
-      !form.title.trim() ||
-      !form.start.trim() ||
-      !form.destination.trim() ||
-      !form.description.trim()
-    ) {
-      setError("Completa todos los campos de texto.");
-      return;
-    }
-
-    const fare = Number(form.fare);
-    const distanceKm = Number(form.distanceKm);
-    const durationMin = Number(form.durationMin);
-
-    if (
-      !Number.isFinite(fare) ||
-      !Number.isFinite(distanceKm) ||
-      !Number.isFinite(durationMin) ||
-      fare < 0 ||
-      distanceKm <= 0 ||
-      durationMin <= 0
-    ) {
-      setError(
-        "Ingresa una tarifa válida y una distancia y duración mayores que cero."
-      );
-      return;
-    }
-
-    const routeData = {
-      title: form.title.trim(),
-      start: form.start.trim(),
-      destination: form.destination.trim(),
-      description: form.description.trim(),
-      fare,
-      distanceKm,
-      durationMin,
-      category: form.category,
-    };
-
-    try {
-      setSaving(true);
-
-      if (isEditing) {
-        await mockApi.updateRoute(
-          id,
-          routeData,
-          currentUser.id
-        );
-      } else {
-        await mockApi.createRoute(
-          routeData,
-          currentUser.id
-        );
-      }
-
-      navigate("/mis-rutas", {
-        state: {
-          message: isEditing
-            ? "La ruta se actualizó correctamente."
-            : "La ruta se creó correctamente.",
-        },
-      });
-    } catch (err) {
-      setError(
-        err.message || "No se pudo guardar la ruta."
-      );
-    } finally {
-      setSaving(false);
-    }
+  function change(key,value){setForm(f=>({...f,[key]:value}));}
+  async function photos(files){
+    setBusy(true);setError("");
+    try{if(files.length+form.photos.length>4)throw Error("Puedes adjuntar hasta cuatro fotografías.");
+      change("photos",[...form.photos,...await Promise.all(Array.from(files,readPhoto))]);}
+    catch(e){setError(e.message);}finally{setBusy(false);}
   }
-
-  return (
-    <div className="app-shell">
-      <header className="topbar">
-        <Link
-          to="/mis-rutas"
-          className="icon-button"
-          aria-label="Volver a mis rutas"
-        >
-          <ArrowLeft size={21} />
-        </Link>
-
-        <div className="brand">
-          <span className="brand-mark">
-            <RouteIcon size={22} />
-          </span>
-
-          <span>
-            Tacna <strong>GO</strong>
-          </span>
-        </div>
-
-        <span className="form-header-spacer" />
-      </header>
-
-      <main className="home-content">
-        <section className="welcome-section">
-          <p className="eyebrow">
-            {isEditing ? "GESTIONA TU RECORRIDO" : "COMPARTE CON LA COMUNIDAD"}
-          </p>
-
-          <h1>
-            {isEditing ? "Editar ruta" : "Crear nueva ruta"}
-          </h1>
-
-          <p className="section-subtitle">
-            {isEditing
-              ? "Actualiza la información de tu recorrido."
-              : "Completa los detalles para publicar tu recorrido en Tacna GO."}
-          </p>
-        </section>
-
-        {loading && (
-          <div className="state-message">
-            Cargando los datos de la ruta...
-          </div>
-        )}
-
-        {!loading && loadError && (
-          <div className="empty-state">
-            <MapPin size={30} />
-
-            <h3>No se puede abrir esta ruta</h3>
-
-            <p>{loadError}</p>
-
-            <Link
-              to="/mis-rutas"
-              className="primary-button create-route-link"
-            >
-              Volver a mis rutas
-            </Link>
-          </div>
-        )}
-
-        {!loading && !loadError && (
-          <form
-            className="route-form"
-            onSubmit={handleSubmit}
-          >
-            <div className="route-form__heading">
-              <MapPin size={22} />
-
-              <div>
-                <h2>Información del recorrido</h2>
-                <p>Completa los datos de tu ruta.</p>
-              </div>
-            </div>
-
-            <div className="route-form__grid">
-              <label className="route-field route-field--full">
-                <span>Nombre de la ruta</span>
-
-                <input
-                  type="text"
-                  name="title"
-                  value={form.title}
-                  onChange={handleChange}
-                  placeholder="Ej. Ruta al Centro Histórico"
-                  maxLength={100}
-                  required
-                />
-              </label>
-
-              <label className="route-field">
-                <span>Punto de inicio</span>
-
-                <input
-                  type="text"
-                  name="start"
-                  value={form.start}
-                  onChange={handleChange}
-                  placeholder="Ej. Mercado Central"
-                  maxLength={120}
-                  required
-                />
-              </label>
-
-              <label className="route-field">
-                <span>Destino</span>
-
-                <input
-                  type="text"
-                  name="destination"
-                  value={form.destination}
-                  onChange={handleChange}
-                  placeholder="Ej. Paseo Cívico"
-                  maxLength={120}
-                  required
-                />
-              </label>
-
-              <label className="route-field route-field--full">
-                <span>Descripción</span>
-
-                <textarea
-                  name="description"
-                  value={form.description}
-                  onChange={handleChange}
-                  placeholder="Describe el recorrido y sus principales referencias..."
-                  rows={4}
-                  maxLength={500}
-                  required
-                />
-
-                <small>
-                  {form.description.length}/500 caracteres
-                </small>
-              </label>
-
-              <label className="route-field">
-                <span>Tarifa sugerida (S/)</span>
-
-                <input
-                  type="number"
-                  name="fare"
-                  value={form.fare}
-                  onChange={handleChange}
-                  placeholder="2.00"
-                  min="0"
-                  step="0.1"
-                  required
-                />
-              </label>
-
-              <label className="route-field">
-                <span>Distancia (km)</span>
-
-                <input
-                  type="number"
-                  name="distanceKm"
-                  value={form.distanceKm}
-                  onChange={handleChange}
-                  placeholder="2.4"
-                  min="0.1"
-                  step="0.1"
-                  required
-                />
-              </label>
-
-              <label className="route-field">
-                <span>Duración estimada (minutos)</span>
-
-                <input
-                  type="number"
-                  name="durationMin"
-                  value={form.durationMin}
-                  onChange={handleChange}
-                  placeholder="15"
-                  min="1"
-                  step="1"
-                  required
-                />
-              </label>
-
-              <label className="route-field">
-                <span>Categoría</span>
-
-                <select
-                  name="category"
-                  value={form.category}
-                  onChange={handleChange}
-                  required
-                >
-                  <option value="Transporte">Transporte</option>
-                  <option value="Turística">Turística</option>
-                  <option value="Comercial">Comercial</option>
-                  <option value="Gastronómica">Gastronómica</option>
-                  <option value="Deportiva">Deportiva</option>
-                  <option value="General">General</option>
-                </select>
-              </label>
-            </div>
-
-            {error && (
-              <div className="form-error" role="alert">
-                {error}
-              </div>
-            )}
-
-            <div className="route-form__footer">
-              <Link
-                to="/mis-rutas"
-                className="secondary-button cancel-link"
-              >
-                Cancelar
-              </Link>
-
-              <button
-                type="submit"
-                className="primary-button save-route-button"
-                disabled={saving}
-              >
-                <Save size={17} />
-
-                {saving
-                  ? "Guardando..."
-                  : isEditing
-                    ? "Guardar cambios"
-                    : "Publicar ruta"}
-              </button>
-            </div>
-
-            <p className="route-form__note">
-              Prototipo académico: los cambios se almacenan
-              temporalmente en memoria.
-            </p>
-          </form>
-        )}
-      </main>
-
-      <BottomNav active="create" />
-    </div>
-  );
+  async function submit(e){
+    e.preventDefault();setBusy(true);setError("");
+    try{const data={title:form.title.trim(),description:form.description.trim(),category:form.category,photos:form.photos,waypoints:points};
+      if(!data.title||!data.description||points.length<2||!estimate(points).distanceKm)throw Error("Completa el nombre, descripción e inicio y destino distintos.");
+      if(id)await updateRoute(id,data,currentUser.id);else await createRoute(data,currentUser.id);
+      navigate("/mis-rutas",{replace:true,state:{message:id?"Cambios guardados.":"Ruta publicada."}});
+    }catch(err){setError(err.message);}finally{setBusy(false);}
+  }
+  const metrics=estimate(points);
+  return <div className="app-shell"><header className="topbar"><Link to="/mis-rutas">← Mis Rutas</Link><strong>Tacna GO</strong></header><main className="home-content">
+    <h1>{id?"Editar ruta":"Crear viaje"}</h1>{error&&<p role="alert" className="form-error">{error}</p>}
+    {!ready&&!error&&<p>Cargando recorrido…</p>}{ready&&<form onSubmit={submit}>
+    <section className="panel"><h2>Traza el recorrido</h2><p>Elige el tipo de punto y toca el mapa o selecciona un lugar de Tacna.</p>
+    <div className="actions">{[["start","Inicio"],["end","Destino"],["stop","Parada intermedia"]].map(([k,label],i)=><button type="button" key={k} disabled={points.length<i} aria-pressed={target===k} onClick={()=>setTarget(k)}>{label}</button>)}</div>
+    <label>Lugar de referencia<select aria-label="Lugar de referencia" className="field" value="" onChange={e=>pick({...places[Number(e.target.value)]})}><option value="" disabled>Seleccionar lugar</option>{places.map((p,i)=><option value={i} key={p.name}>{p.name}</option>)}</select></label>
+    <RouteMap points={points} onPick={({lat,lng})=>pick({name:target==="start"?"Inicio":target==="end"?"Destino":"Parada "+(points.length-1),lat,lng})}/>
+    <ol>{points.map((p,i)=><li key={i}><label>Nombre del punto {i+1}<input className="field" required value={p.name} onChange={e=>setPoints(points.map((item,j)=>i===j?{...p,name:e.target.value}:item))}/></label>{i>0&&i<points.length-1&&<button type="button" className="plain-action" onClick={()=>setPoints(points.filter((_,j)=>i!==j))}>Quitar parada</button>}</li>)}</ol>
+    {points.length>=2&&<p><strong>{metrics.distanceKm} km · {metrics.durationMin} min</strong> estimados · recorrido simulado</p>}</section>
+    <section className="panel stack"><h2>Detalles de la publicación</h2>
+    <label>Nombre de ruta<input value={form.title} maxLength={100} required onChange={e=>change("title",e.target.value)}/></label>
+    <label>Descripción<textarea aria-label="Descripción" value={form.description} maxLength={1600} required onChange={e=>change("description",e.target.value)}/></label>
+    <label>Categoría<select aria-label="Categoría" value={form.category} onChange={e=>change("category",e.target.value)}>{[...new Set([...categories,form.category])].map(c=><option key={c}>{c}</option>)}</select></label>
+    <label>Fotografías (hasta cuatro)<input type="file" multiple disabled={busy} accept="image/jpeg,image/png,image/webp" onChange={e=>{photos(Array.from(e.target.files));e.target.value="";}}/></label>
+    <div className="actions">{form.photos.map((p,i)=><div key={i}><img className="thumb" src={p} alt={"Foto "+(i+1)}/><button type="button" onClick={()=>change("photos",form.photos.filter((_,j)=>i!==j))}>Quitar foto {i+1}</button></div>)}</div>
+    <button className="primary-button" disabled={busy}>{busy?"Procesando…":id?"Guardar cambios":"Publicar ruta"}</button></section></form>}</main><BottomNav active="create"/></div>;
 }
-
-export default FormularioRuta;

@@ -1,3 +1,7 @@
+
+import RoutePreview from "./RoutePreview";
+import { Link } from "react-router-dom";
+
 import {
   Clock,
   MapPin,
@@ -7,60 +11,24 @@ import {
   Trash2,
 } from "lucide-react";
 
-function RouteCard({ route, onEdit, onDelete }) {
+function RouteCard({
+  route,
+  detailTo,
+  onOpen,
+  onEdit,
+  onDelete,
+}) {
   return (
     <article className="route-card">
-      <div className="route-card__map" aria-hidden="true">
-        <svg viewBox="0 0 150 150" className="route-map">
-          <rect width="150" height="150" fill="#edf2f4" />
 
-          <g stroke="#d4dde0" strokeWidth="8">
-            <path d="M-10 25 L160 25" />
-            <path d="M-10 65 L160 65" />
-            <path d="M-10 105 L160 105" />
-            <path d="M25 -10 L25 160" />
-            <path d="M70 -10 L70 160" />
-            <path d="M115 -10 L115 160" />
-          </g>
-
-          <g stroke="#ffffff" strokeWidth="3">
-            <path d="M-10 45 L160 45" />
-            <path d="M-10 85 L160 85" />
-            <path d="M-10 125 L160 125" />
-            <path d="M45 -10 L45 160" />
-            <path d="M95 -10 L95 160" />
-            <path d="M140 -10 L140 160" />
-          </g>
-
-          <path
-            d="M20 126 C42 108, 35 78, 70 76 S100 51, 128 20"
-            fill="none"
-            stroke="#f23843"
-            strokeWidth="5"
-            strokeLinecap="round"
-          />
-
-          <circle
-            cx="20"
-            cy="126"
-            r="6"
-            fill="#15966a"
-            stroke="white"
-            strokeWidth="3"
-          />
-
-          <circle
-            cx="128"
-            cy="20"
-            r="6"
-            fill="#f23843"
-            stroke="white"
-            strokeWidth="3"
-          />
-        </svg>
+      {/* MAPA ILUSTRATIVO */}
+      <div className="route-card__map">
+        <RoutePreview points={route.waypoints}/>
       </div>
 
+      {/* INFORMACIÓN */}
       <div className="route-card__content">
+
         <div className="route-card__top">
           <span className="route-card__category">
             {route.category}
@@ -87,27 +55,45 @@ function RouteCard({ route, onEdit, onDelete }) {
           {route.description}
         </p>
 
+        {/* DISTANCIA Y DURACIÓN */}
         <div className="route-card__footer">
           <span>
             <Clock size={14} />
-            {route.durationMin} min
+            {route.durationMin} min · {route.stops?.length || 0} puntos
           </span>
 
           <span>
             {Number(route.distanceKm).toFixed(1)} km
           </span>
-
-          <strong>
-            S/ {Number(route.fare).toFixed(2)}
-          </strong>
         </div>
 
-        {(onEdit || onDelete) && (
+        {/* BOTONES */}
+        {(detailTo || onOpen || onEdit || onDelete) && (
           <div className="route-card__actions">
+
+            {detailTo ? (
+              <Link
+                to={detailTo}
+                className="route-action route-action--details"
+              >
+                Ver detalles
+                <ArrowRight size={15} />
+              </Link>
+            ) : onOpen ? (
+              <button
+                type="button"
+                className="route-action route-action--details"
+                onClick={onOpen}
+              >
+                Ver detalles
+                <ArrowRight size={15} />
+              </button>
+            ) : null}
+
             {onEdit && (
               <button
-                className="route-action route-action--edit"
                 type="button"
+                className="route-action route-action--edit"
                 onClick={onEdit}
               >
                 <Pencil size={15} />
@@ -117,19 +103,22 @@ function RouteCard({ route, onEdit, onDelete }) {
 
             {onDelete && (
               <button
-                className="route-action route-action--delete"
                 type="button"
+                className="route-action route-action--delete"
                 onClick={onDelete}
               >
                 <Trash2 size={15} />
                 Eliminar
               </button>
             )}
+
           </div>
         )}
+
       </div>
     </article>
   );
 }
 
 export default RouteCard;
+

@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mockApi as api} from "../src/services/mockData.js";
+import {places,estimate} from "../src/services/geography.js";
+import {filterRoutes,matchesText} from "../src/services/catalog.js";
+
+const data={title:"Ruta QA",description:"Recorrido desde el mercado.",waypoints:places.slice(0,3),category:"Comercial",photos:[]};
+test("Acceso, validación y separación administrativa",async()=>{
+  assert.equal((await api.login(" DEMO@tacnago.pe ","123456")).name,"Aramis");
+  await assert.rejects(api.login("demo@tacnago.pe","inválida"));
+  await assert.rejects(api.register("","demo@example.test","123456"));
+  const u=await api.register("Viajera","qa@example.test","ficticia");
+  assert.equal((await api.login(u.email,"ficticia")).id,u.id);
+  await assert.rejects(api.register("Otra",u.email,"ficticia"));
+  await assert.rejects(api.overview(u.id));
+  await api.moderate("users",u.id,"suspend","admin");
+  await assert.rejects(api.login(u.email,"ficticia"),/suspendida/);
+  await api.moderate("users",u.id,"activate","admin");
+  assert.equal((await api.login(u.email,"ficticia")).role,"user");
+});
+test("CRUD, geometría, propiedad, valoraciones únicas y limpieza de referencias",async()=>{
+  await assert.rejects(api.createRoute({...data,waypoints:[]},"u1"));
+  const route=await api.createRoute(data,"u1"),id=route.id;
+  assert.deepEqual(route.geometry.coordinates,data.waypoints.map(p=>[p.lng,p.lat]));
+  assert.equal(route.durationMin,estimate(data.waypoints).durationMin);
+  await assert.rejects(api.updateRoute(id,data,"u2"));await assert.rejects(api.deleteRoute(id,"u2"));
+  assert.equal((await api.updateRoute(id,{...data,title:"Editada"},"u1")).title,"Editada");
+  await assert.rejects(api.saveReview(id,{rating:6,comment:"Opinión"},"u2"));
+  for(const [owner,rating] of [["u2",1],["u2",3],["u3",5]])await api.saveReview(id,{rating,comment:"Opinión"},owner);
+  assert.equal((await api.getReviews(id)).length,2);assert.equal((await api.getRouteById(id)).rating,4);
+  await api.setLike(id,true,"u2");assert.equal((await api.setLike(id,true,"u2")).count,1);
+  await api.setFavorite(id,true,"u2");await api.completeRoute(id,"u2");
+  const lib=await api.saveCollection({name:"Viajes"},"u2");
+  await api.updateCollection(lib.collections[0].id,{name:"Paseos",routeIds:[id]},"u2");
+  assert.deepEqual(await api.getPublicCollections("u2"),[]);
+  await api.updateCollection(lib.collections[0].id,{name:"Paseos",routeIds:[id],visibility:"public"},"u2");
+  assert.deepEqual((await api.getPublicCollections("u2"))[0].routes,[{id,title:"Editada"}]);
+  assert.deepEqual((await api.getLibrary("u3")).favorites,[]);
+  await api.deleteRoute(id,"u1");await assert.rejects(api.getRouteById(id));
+  assert.deepEqual((await api.getLibrary("u2")).collections[0].routeIds,[]);
+  assert(!(await api.getHistory("u2")).some(h=>h.routeId===id));
+});
+test("Comunidad, notificaciones por cuenta y moderación",async()=>{
+  await api.followUser("u3","u2");assert((await api.getCommunity("u3")).find(u=>u.id==="u2").isFollowing);
+  const alert=(await api.getNotifications("u2")).find(n=>n.type==="follow"&&n.actorId==="u3");
+  await assert.rejects(api.markNotificationRead(alert.id,"u3"));
+  await api.markAllNotificationsRead("u2");assert((await api.getNotifications("u2")).every(n=>n.read));
+  await api.unfollowUser("u3","u2");assert(!(await api.getCommunity("u3")).find(u=>u.id==="u2").isFollowing);
+  const r=await api.createRoute(data,"u2");await api.moderate("routes",r.id,"hide","admin");
+  assert(!(await api.getRoutes()).some(item=>item.id===r.id));await assert.rejects(api.getRouteById(r.id));
+  await api.moderate("routes",r.id,"delete","admin");
+  const report=(await api.overview("admin")).reviews[0];await api.moderate("reviews",report.id,"delete","admin");
+  assert(!(await api.getReviews(report.routeId)).some(v=>v.id===report.id));
+});
+test("Búsqueda combinada, acentos y preferencias",async()=>{
+  const routes=await api.getRoutes();
+  assert(matchesText("maria terminal",["María Gómez","Conexión Terminal"]));
+  const all={category:"Todas",search:"",preferences:["Gastronómica"]};
+  assert.equal(filterRoutes(routes,all)[0].category,"Gastronómica");
+  assert.deepEqual(filterRoutes(routes,{...all,search:"mercado",duration:"15",rating:"5"}).map(r=>r.id),["1"]);
+});
