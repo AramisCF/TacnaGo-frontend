@@ -1,222 +1,68 @@
-
 import { useEffect, useState } from "react";
-import {
-  Compass,
-  Search,
-  SlidersHorizontal,
-  LogOut,
-  MapPin,
-} from "lucide-react";
-
-import { mockApi } from "../services/mockData";
-import RouteCard from "../components/RouteCard";
+import { useSearchParams } from "react-router-dom";
+import { MapPin, Search } from "lucide-react";
+import { getRoutes } from "../services/routeService";
+import { getProfile } from "../services/userService";
+import { getLibrary } from "../services/favoriteService";
+import { filterRoutes } from "../services/catalog";
+import { useQueryField } from "../hooks/useQueryField";
 import BottomNav from "../components/BottomNav";
+import RoutePost from "../components/RoutePost";
 
-function Home({ currentUser, onLogout }) {
-  const [routes, setRoutes] = useState([]);
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("Todas");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+export default function Home({ currentUser }) {
+  const [routes,setRoutes]=useState([]);
+  const [creators,setCreators]=useState({});
+  const [favoriteIds,setFavoriteIds]=useState(null);
+  const [error,setError]=useState("");
+  const [loading,setLoading]=useState(true);
+  const [attempt,retry]=useState(0);
+  const [search,setSearch]=useQueryField("q");
+  const [category,setCategory]=useQueryField("categoria","Todas");
+  const [duration,setDuration]=useQueryField("duracion");
+  const [rating,setRating]=useQueryField("estrellas");
+  const [,setParams]=useSearchParams();
 
-  useEffect(() => {
-    let active = true;
-
-    async function loadRoutes() {
-      try {
-        setLoading(true);
-        setError("");
-
-        const data = await mockApi.getRoutes();
-
-        if (active) {
-          setRoutes(data);
-        }
-      } catch (err) {
-        if (active) {
-          setError(err.message || "No se pudieron cargar las rutas.");
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
+  useEffect(()=>{
+    let active=true;
+    async function load(){
+      const [items,library]=await Promise.all([getRoutes(currentUser.id),getLibrary(currentUser.id)]);
+      if (!active) return;
+      setRoutes(items);setFavoriteIds(library.favorites);setLoading(false);
+      const ids=[...new Set(items.map(r=>r.creatorId))].filter(id=>id!==currentUser.id);
+      const profiles=await Promise.allSettled(ids.map(getProfile));
+      if (active) setCreators(Object.fromEntries(profiles.filter(p=>p.status==="fulfilled").map(({value})=>[value.id,value])));
     }
+    load().catch(err=>{if(active){setError(err.message);setLoading(false);}});
+    return ()=>{active=false;};
+  },[currentUser.id,attempt]);
 
-    loadRoutes();
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const categories = [
-    "Todas",
-    ...new Set(routes.map((route) => route.category).filter(Boolean)),
-  ];
-
-  const filteredRoutes = routes.filter((route) => {
-    const searchText = search.trim().toLowerCase();
-
-    const matchesSearch = [
-      route.title,
-      route.start,
-      route.destination,
-      route.description,
-      route.category,
-      route.creatorName,
-    ]
-      .filter(Boolean)
-      .some((value) => value.toLowerCase().includes(searchText));
-
-    const matchesCategory =
-      category === "Todas" || route.category === category;
-
-    return matchesSearch && matchesCategory;
-  });
-
-  return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark">
-            <Compass size={23} />
-          </span>
-
-          <span>
-            Tacna <strong>GO</strong>
-          </span>
-        </div>
-
-        <div className="topbar__user">
-          <span className="user-avatar">
-            {currentUser?.name?.charAt(0).toUpperCase() || "U"}
-          </span>
-
-          <button
-            className="icon-button"
-            type="button"
-            onClick={onLogout}
-            title="Cerrar sesión"
-            aria-label="Cerrar sesión"
-          >
-            <LogOut size={19} />
-          </button>
-        </div>
-      </header>
-
-      <main className="home-content">
-        <section className="welcome-section">
-          <p className="eyebrow">EXPLORA · DESCUBRE · COMPARTE</p>
-
-          <h1>
-            ¡Hola, {currentUser?.name?.split(" ")[0] || "viajero"}!
-          </h1>
-
-          <p className="section-subtitle">
-            Encuentra tu próximo recorrido por Tacna.
-          </p>
-        </section>
-
-        <section className="search-section">
-          <label className="search-box">
-            <Search size={20} />
-
-            <input
-              type="search"
-              placeholder="¿A dónde vas?"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              aria-label="Buscar rutas por destino, nombre o descripción"
-            />
-
-            {search && (
-              <button
-                type="button"
-                className="clear-search"
-                onClick={() => setSearch("")}
-                aria-label="Limpiar búsqueda"
-              >
-                ×
-              </button>
-            )}
-          </label>
-
-          <label className="filter-box">
-            <SlidersHorizontal size={18} />
-
-            <select
-              value={category}
-              onChange={(event) => setCategory(event.target.value)}
-              aria-label="Filtrar rutas por categoría"
-            >
-              {categories.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
-          </label>
-        </section>
-
-        <section className="routes-section">
-          <div className="section-heading">
-            <div>
-              <h2>Rutas cerca de ti</h2>
-              <p>
-                <MapPin size={14} />
-                Descubre recorridos compartidos por la comunidad.
-              </p>
-            </div>
-
-            <span className="route-count">
-              {filteredRoutes.length}{" "}
-              {filteredRoutes.length === 1 ? "ruta" : "rutas"}
-            </span>
-          </div>
-
-          {loading && (
-            <div className="state-message">
-              Cargando rutas...
-            </div>
-          )}
-
-          {!loading && error && (
-            <div className="state-message state-message--error">
-              {error}
-            </div>
-          )}
-
-          {!loading && !error && filteredRoutes.length === 0 && (
-            <div className="empty-state">
-              <Search size={30} />
-              <h3>No encontramos rutas</h3>
-              <p>Prueba con otro destino o cambia la categoría.</p>
-              <button
-                className="secondary-button"
-                onClick={() => {
-                  setSearch("");
-                  setCategory("Todas");
-                }}
-              >
-                Limpiar filtros
-              </button>
-            </div>
-          )}
-
-          {!loading && !error && filteredRoutes.length > 0 && (
-            <div className="route-list">
-              {filteredRoutes.map((route) => (
-                <RouteCard key={route.id} route={route} />
-              ))}
-            </div>
-          )}
-        </section>
-      </main>
-
-      <BottomNav active="home" />
-    </div>
-  );
+  function updateSaved(id, saved) {
+    setFavoriteIds(ids => saved ? [...new Set([...ids,id])] : ids.filter(item=>item!==id));
+  }
+  function updateReaction(id, reaction) {
+    setRoutes(items=>items.map(item=>item.id===id ? {...item,liked:reaction.liked,likeCount:reaction.count} : item));
+  }
+  const categories=["Todas",...new Set(routes.map(r=>r.category))];
+  const filtered=filterRoutes(routes,{search,category,duration,rating,preferences:currentUser.preferences});
+  return <><main className="feed-page">
+    <section className="feed-intro">
+      <p className="feed-location"><MapPin size={14}/> INICIO · TACNA, PERÚ</p>
+      <h1>¡Hola, {currentUser.name.split(" ")[0]}!</h1>
+      <p>Encuentra tu próximo recorrido por Tacna.</p>
+    </section>
+    <section className="feed-search" aria-label="Buscar y filtrar rutas">
+      <label className="feed-input"><Search size={20}/><input type="search" aria-label="Buscar rutas" placeholder="¿A dónde vas?" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+      <div className="feed-filters">
+        <label>Categoría<select aria-label="Filtrar por categoría" value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
+        <label>Duración<select aria-label="Duración" value={duration} onChange={e=>setDuration(e.target.value)}><option value="">Todas</option>{[15,30,60].map(v=><option key={v} value={v}>Hasta {v} min</option>)}</select></label>
+        <label>Calificación<select aria-label="Calificación" value={rating} onChange={e=>setRating(e.target.value)}><option value="">Todas</option>{[3,4,4.5,5].map(v=><option key={v} value={v}>{v} ★ o más</option>)}</select></label>
+      </div>
+    </section>
+    <section className="feed-stream"><div className="feed-section-title"><div><h2>Rutas cerca de ti</h2><p>Desde el Paseo Cívico · Comunidad</p></div><span aria-live="polite">{filtered.length} rutas</span></div>
+      {loading && <p role="status">Cargando rutas…</p>}
+      {error && <div className="form-error" role="alert">{error} <button onClick={()=>{setError("");setLoading(true);retry(attempt+1);}}>Reintentar</button></div>}
+      {!loading&&!error&&!filtered.length && <div className="empty-state"><Search/><h3>No encontramos rutas</h3><button className="secondary-button" onClick={()=>setParams({},{replace:true})}>Limpiar filtros</button></div>}
+      {filtered.map(route=><RoutePost key={route.id} route={route} owner={currentUser.id} favoriteIds={favoriteIds} onSaved={updateSaved} onReaction={updateReaction}
+        creator={route.creatorId===currentUser.id?currentUser:creators[route.creatorId]||{name:route.creatorName}}/>)}
+    </section></main><BottomNav active="home"/></>;
 }
-
-export default Home;

@@ -1,22 +1,15 @@
-
-const delay = (ms = 400) =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
-const copy = (data) => JSON.parse(JSON.stringify(data));
-
-// =======================================
-// 1. USUARIOS SIMULADOS
-// =======================================
-
+import { createMockApi } from "./mockOperations.js";
+import { openStore } from "./mockStore.js";
 export const mockUsers = [
   {
     id: "u1",
-    name: "Aramis Claros",
+    name: "Aramis",
     email: "demo@tacnago.pe",
     avatar: "",
     bio: "Descubriendo Tacna, una ruta a la vez.",
     createdRoutes: 2,
     completedTrips: 45,
+    location: "Tacna, Perú",
   },
   {
     id: "u2",
@@ -26,6 +19,7 @@ export const mockUsers = [
     bio: "Explorando nuevos lugares.",
     createdRoutes: 1,
     completedTrips: 28,
+    location: "Alto de la Alianza",
   },
   {
     id: "u3",
@@ -35,21 +29,35 @@ export const mockUsers = [
     bio: "Conociendo Tacna.",
     createdRoutes: 1,
     completedTrips: 19,
+    location: "Pocollay",
   },
-];
-
-// Credenciales ficticias para el prototipo.
-// No usar este mecanismo para autenticar usuarios reales.
-const mockCredentials = [
   {
-    userId: "u1",
-    password: "123456",
+    id: "u4",
+    name: "Juan Pérez",
+    email: "juan@tacnago.pe",
+    avatar: "",
+    bio: "Compartiendo mis recorridos favoritos.",
+    createdRoutes: 1,
+    completedTrips: 104,
+    location: "Centro - Paseo Cívico",
+  },
+  {
+    id: "u5",
+    name: "Daniela Rojas",
+    email: "daniela@tacnago.pe",
+    avatar: "",
+    bio: "Descubriendo nuevos destinos.",
+    createdRoutes: 1,
+    completedTrips: 32,
+    location: "Tacna - Calana",
   },
 ];
 
-// =======================================
-// 2. RUTAS SIMULADAS
-// =======================================
+
+
+// ==========================================
+// 2. RUTAS
+// ==========================================
 
 export const mockRoutes = [
   {
@@ -59,15 +67,19 @@ export const mockRoutes = [
     destination: "Paseo Cívico",
     description:
       "Del Mercado Central al Paseo Cívico, por Av. Bolognesi.",
-    fare: 2.0,
     distanceKm: 2.4,
     durationMin: 12,
     rating: 5.0,
+    reviewCount: 248,
     category: "Comercial",
     creatorId: "u1",
-    creatorName: "Aramis Claros",
+    creatorName: "Aramis",
     createdAt: "2026-10-01",
-    stops: ["Mercado Central", "Av. Bolognesi", "Paseo Cívico"],
+    stops: [
+      "Mercado Central",
+      "Av. Bolognesi",
+      "Paseo Cívico",
+    ],
   },
   {
     id: "2",
@@ -76,15 +88,19 @@ export const mockRoutes = [
     destination: "Terminal Terrestre",
     description:
       "Conexión por Av. Celestino Vargas, hospitales y zona comercial.",
-    fare: 3.5,
     distanceKm: 8.2,
     durationMin: 31,
     rating: 5.0,
+    reviewCount: 120,
     category: "Transporte",
     creatorId: "u2",
     creatorName: "María Gómez",
     createdAt: "2026-10-02",
-    stops: ["Pocollay", "Av. Celestino Vargas", "Terminal Terrestre"],
+    stops: [
+      "Pocollay",
+      "Av. Celestino Vargas",
+      "Terminal Terrestre",
+    ],
   },
   {
     id: "3",
@@ -93,15 +109,19 @@ export const mockRoutes = [
     destination: "Centro de Tacna",
     description:
       "Recorrido hacia el centro histórico y sus principales comercios.",
-    fare: 2.5,
     distanceKm: 6.8,
     durationMin: 24,
     rating: 4.8,
+    reviewCount: 86,
     category: "Turística",
     creatorId: "u1",
-    creatorName: "Aramis Claros",
+    creatorName: "Aramis",
     createdAt: "2026-10-03",
-    stops: ["Alto de la Alianza", "Av. Bolognesi", "Centro de Tacna"],
+    stops: [
+      "Alto de la Alianza",
+      "Av. Bolognesi",
+      "Centro de Tacna",
+    ],
   },
   {
     id: "4",
@@ -109,217 +129,174 @@ export const mockRoutes = [
     start: "Mercado Central",
     destination: "Plaza Zela",
     description:
-      "Un recorrido por zonas comerciales y establecimientos gastronómicos.",
-    fare: 2.0,
+      "Recorrido por zonas comerciales y establecimientos gastronómicos.",
     distanceKm: 3.1,
     durationMin: 16,
     rating: 4.6,
+    reviewCount: 34,
     category: "Gastronómica",
     creatorId: "u3",
     creatorName: "Luis Quispe",
     createdAt: "2026-10-04",
-    stops: ["Mercado Central", "Zona comercial", "Plaza Zela"],
+    stops: [
+      "Mercado Central",
+      "Zona comercial",
+      "Plaza Zela",
+    ],
+  },
+  {
+    id: "5",
+    title: "Circuito Paseo Cívico",
+    start: "Plaza Zela",
+    destination: "Paseo Cívico",
+    description:
+      "Recorrido por los principales espacios del centro de Tacna.",
+    distanceKm: 3.5,
+    durationMin: 24,
+    rating: 4.9,
+    reviewCount: 52,
+    category: "Turística",
+    creatorId: "u4",
+    creatorName: "Juan Pérez",
+    createdAt: "2026-10-05",
+    stops: [
+      "Plaza Zela",
+      "Catedral",
+      "Paseo Cívico",
+    ],
+  },
+  {
+    id: "6",
+    title: "Ruta hacia Calana",
+    start: "Centro de Tacna",
+    destination: "Calana",
+    description: "Recorrido hacia el distrito de Calana.",
+    distanceKm: 9.5,
+    durationMin: 35,
+    rating: 4.7,
+    reviewCount: 18,
+    category: "Turística",
+    creatorId: "u5",
+    creatorName: "Daniela Rojas",
+    createdAt: "2026-10-06",
+    stops: [
+      "Centro de Tacna",
+      "Pachía",
+      "Calana",
+    ],
   },
 ];
 
-// Copia interna modificable durante la sesión.
-// Los componentes no deben modificar este arreglo directamente.
-let routes = copy(mockRoutes);
+// ==========================================
+// 3. VALORACIONES
+// ==========================================
 
-// =======================================
-// 3. API SIMULADA
-// =======================================
-
-export const mockApi = {
-  // INICIO DE SESIÓN
-  async login(email, password) {
-    await delay();
-
-    const normalizedEmail = email.trim().toLowerCase();
-
-    const user = mockUsers.find(
-      (item) => item.email.toLowerCase() === normalizedEmail
-    );
-
-    const credentials = mockCredentials.find(
-      (item) => item.userId === user?.id
-    );
-
-    if (!user || credentials?.password !== password) {
-      throw new Error("Correo o contraseña incorrectos.");
-    }
-
-    return copy(user);
-    
+const mockReviews = [
+  {
+    id: "rev1",
+    routeId: "1",
+    userName: "Carlos Mendoza",
+    rating: 5,
+    comment:
+      "Una ruta rápida y muy útil para llegar al centro.",
+    createdAt: "2026-11-12",
   },
-
-  
-  // REGISTRAR UN USUARIO NUEVO
-  async register(name, email, password) {
-    await delay();
-
-    const normalizedName = name.trim();
-    const normalizedEmail = email.trim().toLowerCase();
-
-    if (!normalizedName) {
-      throw new Error("Ingresa tu nombre.");
-    }
-
-    if (
-      mockUsers.some(
-        (user) => user.email.toLowerCase() === normalizedEmail
-      )
-    ) {
-      throw new Error("Este correo ya está registrado.");
-    }
-
-    if (password.length < 6) {
-      throw new Error("La contraseña debe tener al menos 6 caracteres.");
-    }
-
-    const newUser = {
-      id: `u-${Date.now()}`,
-      name: normalizedName,
-      email: normalizedEmail,
-      avatar: "",
-      bio: "Descubriendo Tacna, una ruta a la vez.",
-      createdRoutes: 0,
-      completedTrips: 0,
-    };
-
-    mockUsers.push(newUser);
-
-    mockCredentials.push({
-      userId: newUser.id,
-      password,
-    });
-
-    return copy(newUser);
+  {
+    id: "rev2",
+    routeId: "1",
+    userName: "María Gómez",
+    rating: 5,
+    comment:
+      "Buen recorrido y puntos de referencia claros.",
+    createdAt: "2026-11-15",
   },
-
-
-  // OBTENER USUARIOS
-  async getUsers() {
-    await delay();
-    return copy(mockUsers);
+  {
+    id: "rev3",
+    routeId: "2",
+    userName: "Aramis",
+    rating: 5,
+    comment:
+      "Buena conexión con el terminal.",
+    createdAt: "2026-11-16",
   },
+];
 
-  // LEER TODAS LAS RUTAS
-  async getRoutes() {
-    await delay();
-    return copy(routes);
+// ==========================================
+// 4. NOTIFICACIONES
+// ==========================================
+
+export const mockNotifications = [
+  {
+    id: "n1",
+    userId: "u1",
+    type: "follow",
+    title: "Nuevo seguidor",
+    message: "María Gómez comenzó a seguirte.",
+    actorId: "u2",
+    routeId: null,
+    read: false,
+    createdAt: "2026-11-23T10:30:00",
   },
-
-  // LEER UNA RUTA POR SU ID
-  async getRouteById(id) {
-    await delay();
-
-    const route = routes.find(
-      (item) => String(item.id) === String(id)
-    );
-
-    if (!route) {
-      throw new Error("No se encontró la ruta solicitada.");
-    }
-
-    return copy(route);
+  {
+    id: "n2",
+    userId: "u1",
+    type: "route",
+    title: "Nueva ruta publicada",
+    message: "María Gómez publicó Conexión Terminal.",
+    actorId: "u2",
+    routeId: "2",
+    read: false,
+    createdAt: "2026-11-22T15:20:00",
   },
-
-  // LEER LAS RUTAS DEL USUARIO
-  async getMyRoutes(userId) {
-    await delay();
-
-    return copy(
-      routes.filter((route) => route.creatorId === userId)
-    );
+  {
+    id: "n3",
+    userId: "u1",
+    type: "review",
+    title: "Nueva valoración",
+    message: "Tu Ruta 1 - Centro recibió una valoración.",
+    actorId: "u3",
+    routeId: "1",
+    read: true,
+    createdAt: "2026-11-20T11:00:00",
   },
-
-  // CREAR UNA RUTA
-  async createRoute(data, userId) {
-    await delay();
-
-    const creator = mockUsers.find(
-      (user) => user.id === userId
-    );
-
-    if (!creator) {
-      throw new Error("No se encontró al creador de la ruta.");
-    }
-
-    const newRoute = {
-      id: `r-${Date.now()}`,
-      title: data.title?.trim() || "",
-      start: data.start?.trim() || "",
-      destination: data.destination?.trim() || "",
-      description: data.description?.trim() || "",
-      fare: Number(data.fare ?? 0),
-      distanceKm: Number(data.distanceKm ?? 0),
-      durationMin: Number(data.durationMin ?? 0),
-      rating: 0,
-      category: data.category || "General",
-      creatorId: creator.id,
-      creatorName: creator.name,
-      createdAt: new Date().toISOString(),
-      stops: Array.isArray(data.stops) ? data.stops : [],
-    };
-
-    routes = [newRoute, ...routes];
-
-    return copy(newRoute);
+  {
+    id: "n4",
+    userId: "u1",
+    type: "system",
+    title: "Bienvenido a Tacna GO",
+    message: "Explora rutas y comparte tus recorridos.",
+    actorId: null,
+    routeId: null,
+    read: true,
+    createdAt: "2026-11-18T09:00:00",
   },
+];
 
-  // ACTUALIZAR UNA RUTA PROPIA
-  async updateRoute(id, data, userId) {
-    await delay();
+// ==========================================
+// 5. HISTORIAL
+// ==========================================
 
-    const index = routes.findIndex(
-      (route) => String(route.id) === String(id)
-    );
-
-    if (index === -1) {
-      throw new Error("No se encontró la ruta.");
-    }
-
-    if (routes[index].creatorId !== userId) {
-      throw new Error("No puedes editar una ruta de otro usuario.");
-    }
-
-    const updatedRoute = {
-      ...routes[index],
-      ...data,
-      id: routes[index].id,
-      creatorId: routes[index].creatorId,
-      creatorName: routes[index].creatorName,
-      updatedAt: new Date().toISOString(),
-    };
-
-    routes = routes.map((route, i) =>
-      i === index ? updatedRoute : route
-    );
-
-    return copy(updatedRoute);
+const mockHistory = [
+  {
+    id: "h1",
+    userId: "u1",
+    routeId: "1",
+    completedAt: "2026-11-20",
   },
-
-  // ELIMINAR UNA RUTA PROPIA
-  async deleteRoute(id, userId) {
-    await delay();
-
-    const route = routes.find(
-      (item) => String(item.id) === String(id)
-    );
-
-    if (!route) {
-      throw new Error("No se encontró la ruta.");
-    }
-
-    if (route.creatorId !== userId) {
-      throw new Error("No puedes eliminar una ruta de otro usuario.");
-    }
-
-    routes = routes.filter(
-      (item) => String(item.id) !== String(id)
-    );
-
-    return { success: true, id };
+  {
+    id: "h2",
+    userId: "u1",
+    routeId: "2",
+    completedAt: "2026-11-18",
   },
-};
+];
+
+// ==========================================
+
+mockRoutes.push({
+  id:"7", title:"Caminata por el centro", category:"Deportiva", creatorId:"u4", creatorName:"Juan Pérez",
+  start:"Plaza Zela", destination:"Catedral", stops:["Plaza Zela","Paseo Cívico","Catedral"],
+  description:"Caminata recreativa desde la plaza hasta la catedral.", distanceKm:1.2, durationMin:18,
+  rating:4.4, reviewCount:5, createdAt:"2026-11-19"
+});
+export const mockApi=createMockApi(openStore(mockUsers,mockRoutes,mockReviews,mockNotifications,mockHistory));

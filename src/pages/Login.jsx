@@ -2,16 +2,17 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Compass,
+  Eye, EyeOff, Compass,
   Mail,
   LockKeyhole,
   UserRound,
   ArrowRight,
 } from "lucide-react";
 
-import { mockApi } from "../services/mockData";
+import {dataMode} from "../services/apiClient";
+import * as authService from "../services/authService";
 
-function Login({ onLogin }) {
+function Login({ onLogin, expired }) {
   const navigate = useNavigate();
 
   const [mode, setMode] = useState("login");
@@ -21,6 +22,7 @@ function Login({ onLogin }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const [visible,setVisible] = useState(false);
   const isRegister = mode === "register";
 
   async function handleSubmit(event) {
@@ -33,13 +35,13 @@ function Login({ onLogin }) {
       let user;
 
       if (isRegister) {
-        user = await mockApi.register(name, email, password);
+        user = await authService.register(name, email, password);
       } else {
-        user = await mockApi.login(email, password);
+        user = await authService.login(email, password);
       }
 
       onLogin(user);
-      navigate("/", { replace: true });
+      navigate(user.role === "admin" ? "/admin" : "/", { replace: true });
     } catch (err) {
       setError(err.message || "Ocurrió un error. Inténtalo nuevamente.");
     } finally {
@@ -48,6 +50,7 @@ function Login({ onLogin }) {
   }
 
   function changeMode() {
+    setPassword(""); setVisible(false);
     setMode(isRegister ? "login" : "register");
     setError("");
   }
@@ -65,7 +68,7 @@ function Login({ onLogin }) {
         </div>
 
         <div className="login-visual__message">
-          <p className="eyebrow">TU CIUDAD, TU RECORRIDO</p>
+          <p className="eyebrow">GUÍA DE TACNA · PERÚ</p>
           <h1>Descubre Tacna a tu manera.</h1>
           <p>
             Explora rutas, encuentra nuevos destinos y comparte
@@ -86,12 +89,12 @@ function Login({ onLogin }) {
             </span>
 
             <h2>
-              {isRegister ? "Crea tu cuenta" : "¡Bienvenido de nuevo!"}
+              {isRegister ? "Crea tu cuenta" : "Bienvenido a Tacna GO"}
             </h2>
 
             <p>
               {isRegister
-                ? "Únete a la comunidad de Tacna GO."
+                ? "Crea un perfil de prueba con datos ficticios."
                 : "Ingresa para comenzar tu próximo recorrido."}
             </p>
           </div>
@@ -133,7 +136,7 @@ function Login({ onLogin }) {
             <div className="input-wrap">
               <LockKeyhole size={18} />
               <input
-                type="password"
+                type={visible ? "text" : "password"}
                 placeholder="Mínimo 6 caracteres"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
@@ -146,6 +149,8 @@ function Login({ onLogin }) {
             </div>
           </label>
 
+          <button className="plain-action" type="button" onClick={()=>setVisible(!visible)}>{visible?<EyeOff size={15}/>:<Eye size={15}/>} {visible?"Ocultar":"Mostrar"} contraseña</button>
+          {expired && <p role="status">Tu sesión ha vencido. Vuelve a ingresar.</p>}
           {error && (
             <p className="form-error" role="alert">
               {error}
@@ -173,10 +178,8 @@ function Login({ onLogin }) {
             </button>
           </p>
 
-          {!isRegister && (
-            <p className="demo-hint">
-              Demo: demo@tacnago.pe · contraseña: 123456
-            </p>
+          {!isRegister && dataMode==="mock" && (
+            <details className="demo-accounts"><summary>Usar una cuenta de demostración</summary><div className="actions">{[["Aramis","demo@tacnago.pe","123456"],["Administración","admin123@tacnago.pe","654321"]].map(([role,address,code])=><button type="button" key={address} onClick={()=>{setEmail(address);setPassword(code);setError("");}}>{role}<small>{address}</small></button>)}</div></details>
           )}
         </form>
       </section>
@@ -185,3 +188,4 @@ function Login({ onLogin }) {
 }
 
 export default Login;
+
