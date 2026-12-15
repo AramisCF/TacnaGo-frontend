@@ -1,4 +1,12 @@
-# Contrato propuesto entre Tacna GO y FastAPI
+# Contrato de integración de Tacna GO
+
+## Contrato implementado en la copia de QA
+
+La referencia vigente es [Integración con FastAPI](INTEGRACION_BACKEND_REAL.md) y el OpenAPI que sirve el backend. El modo predeterminado es API. El servidor autentica con sesiones Bearer opacas y GET /me recupera la sesión. Publicaciones y perfiles usan identificadores de PostgreSQL traducidos a cadenas en React. Las fotos se cargan por multipart y las rutas referencian sus UUID. Los contratos de dominio que siguen consumiendo las pantallas se detallan más abajo.
+
+## Propuesta histórica de la entrega frontend
+
+Las secciones siguientes conservan las especificaciones y ejemplos anteriores a la integración. Las menciones de JWT, mock predeterminado y URLs propuestas describen esa etapa.
 
 ## Conexión
 

@@ -21,12 +21,12 @@ export default function Admin({currentUser,onLogout}){
   const {run,busy,message}=useAction();
   useEffect(()=>{let active=true;overview(currentUser.id).then(d=>active&&setData(d)).catch(e=>active&&setError(e.message));return ()=>{active=false;};},[currentUser.id]);
   function change(id,action){
-    if(action==="delete"&&!window.confirm("¿Eliminar este contenido de la demo?"))return;
+    if(action==="delete"&&!window.confirm("¿Eliminar este contenido?"))return;
     run(async()=>{await moderate(group,id,action,currentUser.id);setData(await overview(currentUser.id));},"Cambio guardado.");
   }
   return <div className="app-shell"><header className="topbar"><strong><ShieldCheck size={20}/> Tacna GO</strong><button className="plain-action" onClick={onLogout}>Cerrar sesión</button></header>
     <main className="home-content"><h1>Panel de administración</h1><nav className="actions" aria-label="Módulos administrativos">{Object.entries(groups).map(([k,v])=><button key={k} aria-pressed={k===group} onClick={()=>setGroup(k)}>{v}</button>)}</nav>
-    <h2>{groups[group]}</h2>{error?<p role="alert">{error}</p>:!data?<p>Cargando panel…</p>:<>
+    <h2>{groups[group]} {data && <small>({data[group].length})</small>}</h2>{error?<p role="alert">{error}</p>:!data?<p>Cargando panel…</p>:<>
     {!data[group].length&&<p className="empty-state">No hay elementos pendientes.</p>}{data[group].map(item=><details className="panel" key={group+item.id}><summary>{item.name||item.title||item.comment} · {group==="users"?(item.status==="active"?"Activo":"Suspendido"):group==="routes"?(item.hidden?"Oculta":"Visible"):group==="reviews"?"Reportada":item.status}</summary>
     {detail(group,item).filter(Boolean).map((v,i)=><p key={i}>{v}</p>)}<div className="actions">{options(group,item).map(([k,v])=><button key={k} disabled={busy} onClick={()=>change(item.id,k)}>{v}</button>)}</div></details>)}</>}{message&&<p role="status">{message}</p>}</main></div>;
 }

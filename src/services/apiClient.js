@@ -1,4 +1,8 @@
-export const dataMode = import.meta.env?.VITE_DATA_MODE || "mock";
+import { normalizeResponse } from "./wire.js";
+
+export const dataMode = import.meta.env?.VITE_DATA_MODE || "api";
+export const apiBase = (import.meta.env?.VITE_API_BASE_URL || "http://localhost:8000/api/v1").replace(/\/$/, "");
+const tokenKey = "tacna.api.session";
 
 export function createApiClient({ base, transport = globalThis.fetch, onExpired }) {
   let token = null;
@@ -6,12 +10,13 @@ export function createApiClient({ base, transport = globalThis.fetch, onExpired 
     if (!base) throw new Error("Configura VITE_API_BASE_URL para conectar la API.");
     const sentToken = token;
     const headers = { Accept: "application/json" };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const multipart = body instanceof FormData;
+    if (body !== undefined && !multipart) headers["Content-Type"] = "application/json";
     if (sentToken) headers.Authorization = "Bearer " + sentToken;
     let response;
     try {
       response = await transport(base.replace(/\/$/, "") + path, {
-        method, headers, body: JSON.stringify(body)
+        method, headers, body: multipart ? body : JSON.stringify(body)
       });
     } catch {
       throw new Error("Sin conexión con el servidor.");
@@ -36,10 +41,18 @@ export function createApiClient({ base, transport = globalThis.fetch, onExpired 
   }
   return { request, setToken(value) { token = value; } };
 }
-export const { request, setToken } = createApiClient({
-  base: import.meta.env?.VITE_API_BASE_URL,
-  onExpired: () => window.dispatchEvent(new Event("session-expired"))
+const client = createApiClient({
+  base: apiBase,
+  onExpired: () => { setToken(null); window.dispatchEvent(new Event("session-expired")); }
 });
+export function setToken(value) {
+  client.setToken(value);
+  if (value) sessionStorage.setItem(tokenKey,value);
+  else globalThis.sessionStorage?.removeItem(tokenKey);
+}
+export function storedToken() { return globalThis.sessionStorage?.getItem(tokenKey); }
+if (dataMode === "api") client.setToken(storedToken());
+export async function request(...args) { return normalizeResponse(await client.request(...args),apiBase); }
 export function operation(name, rest) {
   return async (...args) => {
     if (dataMode === "api") return rest(...args);

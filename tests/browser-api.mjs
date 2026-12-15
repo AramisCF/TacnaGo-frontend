@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { spawn, spawnSync } from "node:child_process";
+import { setTimeout as sleep } from "node:timers/promises";
+import process from "node:process";
+import { Buffer } from "node:buffer";
+import { chromium } from "playwright-core";
+import { createServer } from "vite";
+
+const backend=resolve("../tacnago-api");
+const python=process.env.QA_PYTHON||join(process.env.LOCALAPPDATA,"TacnaGO","venv","Scripts","python.exe");
+const run=randomUUID();
+const api="http://127.0.0.1:58172";
+const origin="http://127.0.0.1:58173";
+const service=spawn(python,["-B","-m","scripts.serve_copy","58172"],{cwd:backend,windowsHide:true,
+  env:{...process.env,TACNA_QA_RUN:run},stdio:["ignore","ignore","inherit"]});
+let vite,browser;
+try {
+  let ready=false;
+  for(let i=0;i<80;i++){
+    if(service.exitCode!==null)throw Error("El servidor QA no pudo iniciarse.");
+    const check=await fetch(api+"/qa-run").catch(()=>null);
+    if(check?.ok && (await check.json()).run===run){ready=true;break;}
+    await sleep(150);
+  }
+  assert(ready,"Servidor de la copia QA no verificado");
+  vite=await createServer({server:{host:"127.0.0.1",port:58173,strictPort:true},logLevel:"error",
+    define:{"import.meta.env.VITE_DATA_MODE":JSON.stringify("api"),"import.meta.env.VITE_API_BASE_URL":JSON.stringify(api+"/api/v1")}});
+  await vite.listen();
+  const executablePath=[process.env.BROWSER_PATH,"C:/Program Files/Google/Chrome/Application/chrome.exe"].find(p=>p&&existsSync(p));
+  assert(executablePath,"Se requiere Google Chrome.");
+  browser=await chromium.launch({executablePath,headless:true,args:["--no-proxy-server"]});
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  const errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  page.on("dialog",dialog=>dialog.accept());
+  await page.route("https://tile.openstreetmap.org/**",r=>r.abort());
+  page.setDefaultTimeout(12000);
+  const button=name=>page.getByRole("button",{name,exact:true});
+  const label=name=>page.getByLabel(name,{exact:true});
+  const heading=name=>page.getByRole("heading",{name,exact:true}).first().waitFor();
+  const go=path=>page.goto(origin+path);
+  const title="QA Chrome "+run.slice(0,8);
+  const email="qa-"+run+"@example.test";
+  const password=randomUUID();
+  await go("/login");await button("Regístrate").click();
+  await label("Nombre completo").fill(title);
+  await label("Correo electrónico").fill(email);await label("Contraseña").fill(password);
+  await button("Crear cuenta").click();await heading("¡Hola, QA!");
+  await page.locator(".feed-post").first().waitFor();assert(await page.locator(".feed-post").count()>=7);
+  await page.reload();await page.locator(".feed-post").first().waitFor();
+  for(const width of [320,390,768,1280]){
+    await page.setViewportSize({width,height:844});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Desbordamiento en Inicio");
+  }
+  await button("Cerrar sesión").click();await label("Correo electrónico").fill(email);
+  await label("Contraseña").fill(password);await button("Iniciar sesión").click();await heading("¡Hola, QA!");
+  await go("/rutas/nueva");const poi=label("Lugar de referencia");
+  await poi.locator("option").nth(2).waitFor({state:"attached"});
+  await poi.selectOption({index:1});await poi.selectOption({index:2});
+  await label("Nombre de ruta").fill(title);await label("Descripción").fill("Recorrido verificable en PostgreSQL.");
+  const png=await page.evaluate(()=>document.createElement("canvas").toDataURL().split(",")[1]);
+  await page.locator("input[type=file]").setInputFiles({name:"qa.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
+  await button("Publicar ruta").click();await heading(title);
+  await page.reload();await heading(title);
+  await go("/");await label("Buscar rutas").fill(title);
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll(".feed-post img")).some(img=>img.src.includes("/photos/")&&img.naturalWidth>0));
+  await go("/mis-rutas");await heading(title);
+  const card=page.locator(".managed-route").filter({hasText:title});
+  await card.getByRole("button",{name:"Editar"}).click();
+  await label("Nombre de ruta").fill(title+" editada");await button("Guardar cambios").click();
+  await heading(title+" editada");
+  const link=page.locator(".managed-route a[href^='/rutas/']").first();
+  const detail=await link.getAttribute("href");
+  await go(detail);await page.locator(".way-marker").first().waitFor();
+  await page.waitForFunction(()=>document.querySelector(".detail-map-section img.thumb")?.naturalWidth>0);
+  await button("Guardar ruta").click();await button("Quitar de favoritos").waitFor();
+  await page.getByRole("button",{name:/Me gusta/}).click();
+  await label("5 estrellas").check();await label("Comentario").fill("Valoración Chrome");
+  await button("Publicar reseña").click();await page.getByText("Reseña guardada.").waitFor();
+  await button("Registrar como recorrida").click();await button("Registrado").waitFor();
+  await go("/recorridas");await heading(title+" editada");
+  await go("/favoritos");await label("Nueva colección").fill(title);
+  await button("Crear colección").click();await heading(title);
+  await label(title+" editada").check();await button("Guardar colección").click();await page.getByText("Colección actualizada.").waitFor();
+  await page.reload();assert(await label(title+" editada").isChecked());
+  const guest=await browser.newPage({viewport:{width:390,height:844}});
+  await guest.goto(origin+"/login");
+  await guest.getByRole("button",{name:"Regístrate"}).click();
+  await guest.getByLabel("Nombre completo").fill("Visitante QA");
+  await guest.getByLabel("Correo electrónico").fill("qa-guest-"+run+"@example.test");
+  await guest.getByLabel("Contraseña",{exact:true}).fill(randomUUID());
+  await guest.getByRole("button",{name:"Crear cuenta"}).click();
+  await guest.getByRole("heading",{name:"¡Hola, Visitante!"}).waitFor();
+  await guest.goto(origin+"/social");
+  await guest.getByLabel("Buscar usuarios").fill(title);
+  const authorCard=guest.locator(".community-user").filter({has:guest.getByRole("heading",{name:title,exact:true})});
+  await authorCard.getByRole("button",{name:"Seguir",exact:true}).click();
+  await authorCard.getByRole("button",{name:"Siguiendo",exact:true}).waitFor();
+  await guest.getByLabel("Mostrar personas").selectOption("seguidos");
+  await authorCard.getByRole("button",{name:"Ver perfil"}).click();
+  await guest.getByRole("heading",{name:title,exact:true}).waitFor();
+  await guest.goto(origin+detail);
+  await guest.getByRole("button",{name:"Reportar reseña",exact:true}).click();
+  await guest.getByLabel("Motivo del reporte").selectOption("Publicidad");
+  await guest.getByRole("button",{name:"Enviar reporte"}).click();
+  await guest.getByRole("button",{name:"En moderación"}).waitFor();
+  await guest.getByRole("button",{name:"Informar de un problema con la ruta"}).click();
+  await guest.getByLabel("Problema con el recorrido").fill("Incidencia "+run);
+  await guest.getByRole("button",{name:"Enviar incidencia"}).click();
+  await guest.getByText("Incidencia enviada a administración.").waitFor();
+  await go("/social");await heading(title);
+  await label("Mostrar personas").selectOption("seguidores");
+  await heading("Visitante QA");
+  await go("/notificaciones");await button("Marcar todas").click();
+  await page.getByRole("button",{name:"No leídas (0)"}).waitFor();
+  const adminEmail="qa-admin-"+run+"@example.test",adminPassword=randomUUID();
+  const setup=spawnSync(python,["-B","-m","scripts.create_qa_admin","--stdin"],{
+    cwd:backend,windowsHide:true,input:JSON.stringify({email:adminEmail,password:adminPassword})});
+  assert.equal(setup.status,0,"No se pudo preparar el administrador de QA.");
+  const admin=await browser.newPage();
+  await admin.goto(origin+"/login");await admin.getByLabel("Correo electrónico").fill(adminEmail);
+  await admin.getByLabel("Contraseña",{exact:true}).fill(adminPassword);
+  await admin.getByRole("button",{name:"Iniciar sesión"}).click();
+  await admin.getByRole("heading",{name:"Panel de administración"}).waitFor();
+  await admin.getByRole("button",{name:"Incidencias",exact:true}).click();
+  const incident=admin.locator("details").filter({hasText:"Incidencia "+run});
+  await incident.locator("summary").click();
+  await incident.getByRole("button",{name:"Cerrar incidencia"}).click();
+  await incident.locator("summary").filter({hasText:"cerrada"}).waitFor();
+  await admin.getByRole("button",{name:"Reseñas reportadas"}).click();
+  const reported=admin.locator("details").filter({hasText:"Ruta "+detail.split("/").pop()}).filter({hasText:"Valoración Chrome"});
+  await reported.locator("summary").click();await reported.getByRole("button",{name:"Aprobar"}).click();
+  await reported.waitFor({state:"detached"});
+  await admin.close();await guest.close();
+  await go("/notificaciones");await heading("Notificaciones");
+  await go("/mis-rutas");await heading(title+" editada");
+  assert.equal(await page.locator(".managed-route").count(),1);
+  // Esta cuenta se creó en esta ejecución; la lista está restringida al propietario en el servidor.
+  await page.locator(".managed-route").filter({hasText:title+" editada"}).getByRole("button",{name:"Eliminar"}).click();
+  await heading("Aún no has publicado rutas");
+  assert.deepEqual(errors,[]);
+  console.log("OK Chrome API · sesión, rutas restauradas, cuatro anchos, CRUD propio con foto, mapa, reseña, favoritos, colección e historial.");
+} finally {
+  await browser?.close();await vite?.close();service.kill();
+}

@@ -3,7 +3,8 @@ import {BrowserRouter,Routes,Route,Navigate} from "react-router-dom";
 import {Contrast} from "lucide-react";
 import CommunityLayout from "./components/CommunityLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
-import {dataMode,setToken} from "./services/apiClient";
+import {dataMode,storedToken} from "./services/apiClient";
+import {recover,logout as endSession} from "./services/authService";
 const Login=lazy(()=>import("./pages/Login"));
 const Home=lazy(()=>import("./pages/Home"));
 const MisRutas=lazy(()=>import("./pages/MisRutas"));
@@ -19,6 +20,14 @@ export default function App(){
   const [user,setUser]=useState(()=>{
     try{return dataMode==="mock"?JSON.parse(sessionStorage.getItem("tacnaGoUser")):null;}catch{return null;}
   });
+  const [restoring,setRestoring]=useState(()=>dataMode==="api" && !!storedToken());
+  const [sessionError,setSessionError]=useState("");
+  useEffect(()=>{
+    let active=true;
+    if(dataMode==="api" && storedToken()) recover().then(value=>{if(active)setUser(value);})
+      .catch(e=>{if(active)setSessionError(e.message);}).finally(()=>{if(active)setRestoring(false);});
+    return ()=>{active=false;};
+  },[]);
   const [contrast,setContrast]=useState(()=>localStorage.getItem("tacna-contrast")==="true");
   const [expired,setExpired]=useState(false);
   useEffect(()=>{document.documentElement.dataset.contrast=String(contrast);localStorage.setItem("tacna-contrast",String(contrast));},[contrast]);
@@ -27,9 +36,13 @@ export default function App(){
     const expire=()=>{setUser(null);setExpired(true);};
     window.addEventListener("session-expired",expire);return ()=>window.removeEventListener("session-expired",expire);
   },[user]);
-  const logout=()=>{setUser(null);setToken(null);};
+  async function logout(){
+    try {if(dataMode==="api") await endSession();setUser(null);setSessionError("");}
+    catch(e){setSessionError(e.message);}
+  }
+  if(restoring)return <p role="status">Recuperando sesión…</p>;
   const home=user?.role==="admin"?"/admin":"/";
-  return <BrowserRouter><button type="button" className="theme-switch" aria-pressed={contrast} onClick={()=>setContrast(!contrast)}><Contrast size={14}/> Alto contraste</button>
+  return <BrowserRouter>{sessionError&&<div role="alert">{sessionError} <button onClick={()=>window.location.reload()}>Reintentar</button><button onClick={()=>setSessionError("")}>Cerrar aviso</button></div>}<button type="button" className="theme-switch" aria-pressed={contrast} onClick={()=>setContrast(!contrast)}><Contrast size={14}/> Alto contraste</button>
     <Suspense fallback={<p className="state-message" role="status">Cargando pantalla…</p>}><Routes>
     <Route path="/login" element={user?<Navigate to={home} replace/>:<Login expired={expired} onLogin={u=>{setExpired(false);setUser(u);}}/>}/>
     <Route element={<ProtectedRoute user={user}/>}>

@@ -1,5 +1,17 @@
 # Matriz de cumplimiento de Tacna GO
 
+## Integración full stack en QA · 11 de diciembre
+
+| Alcance | Estado | Evidencia |
+|---|---|---|
+| Sesión, rutas, mapa e interacciones | Cumplido en la copia de QA | React usa el cliente HTTP. FastAPI identifica al actor y persiste en PostgreSQL. La suite comprueba recarga, propiedad y revocación. |
+| Fotos y biblioteca | Cumplido en la copia de QA | Multipart, asociación ordenada, lectura, favoritos y colecciones verificados. |
+| Administración y moderación | Cumplido en la copia de QA | Acceso por rol, reportes e incidencias probados con registros QA. |
+| Integración en Supabase | Pendiente | El ensayo utiliza una copia restaurada. El despliegue remoto requiere aprobación. |
+| Almacenamiento en despliegue, TLS y disponibilidad | Pendiente de verificación en despliegue | QA utiliza disco local. Las pruebas funcionales no miden disponibilidad en producción. |
+
+[Resultados y alcance de las pruebas](PRUEBAS.md). Las clasificaciones de las etapas siguientes son históricas.
+
 ## Segunda etapa visual · Inicio y comunidad
 
 | Mejora | Requisitos | Estado | Evidencia |

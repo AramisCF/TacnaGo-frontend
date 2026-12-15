@@ -6,10 +6,12 @@ import { getProfile } from "../services/userService";
 import { getLibrary } from "../services/favoriteService";
 import { filterRoutes } from "../services/catalog";
 import { useQueryField } from "../hooks/useQueryField";
+import {getCategories} from "../services/referenceService";
 import BottomNav from "../components/BottomNav";
 import RoutePost from "../components/RoutePost";
 
 export default function Home({ currentUser }) {
+  const [catalog,setCatalog]=useState([]);
   const [routes,setRoutes]=useState([]);
   const [creators,setCreators]=useState({});
   const [favoriteIds,setFavoriteIds]=useState(null);
@@ -25,9 +27,9 @@ export default function Home({ currentUser }) {
   useEffect(()=>{
     let active=true;
     async function load(){
-      const [items,library]=await Promise.all([getRoutes(currentUser.id),getLibrary(currentUser.id)]);
+      const [items,library,names]=await Promise.all([getRoutes(currentUser.id),getLibrary(currentUser.id),getCategories()]);
       if (!active) return;
-      setRoutes(items);setFavoriteIds(library.favorites);setLoading(false);
+      setCatalog(names);setRoutes(items);setFavoriteIds(library.favorites);setLoading(false);
       const ids=[...new Set(items.map(r=>r.creatorId))].filter(id=>id!==currentUser.id);
       const profiles=await Promise.allSettled(ids.map(getProfile));
       if (active) setCreators(Object.fromEntries(profiles.filter(p=>p.status==="fulfilled").map(({value})=>[value.id,value])));
@@ -42,7 +44,7 @@ export default function Home({ currentUser }) {
   function updateReaction(id, reaction) {
     setRoutes(items=>items.map(item=>item.id===id ? {...item,liked:reaction.liked,likeCount:reaction.count} : item));
   }
-  const categories=["Todas",...new Set(routes.map(r=>r.category))];
+  const categories=["Todas",...catalog];
   const filtered=filterRoutes(routes,{search,category,duration,rating,preferences:currentUser.preferences});
   return <><main className="feed-page">
     <section className="feed-intro">

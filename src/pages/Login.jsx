@@ -94,7 +94,7 @@ function Login({ onLogin, expired }) {
 
             <p>
               {isRegister
-                ? "Crea un perfil de prueba con datos ficticios."
+                ? (dataMode==="mock"?"Crea un perfil de prueba con datos ficticios.":"Crea tu cuenta para compartir recorridos.")
                 : "Ingresa para comenzar tu próximo recorrido."}
             </p>
           </div>
@@ -188,4 +188,3 @@ function Login({ onLogin, expired }) {
 }
 
 export default Login;
-

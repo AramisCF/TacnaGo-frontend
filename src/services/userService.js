@@ -6,3 +6,5 @@ export const getCommunity = operation("getCommunity", () => request(`/me/communi
 export const followUser = operation("followUser", (_userId,id) => request(`/me/following/${encodeURIComponent(id)}`, "PUT"));
 export const unfollowUser = operation("unfollowUser", (_userId,id) => request(`/me/following/${encodeURIComponent(id)}`, "DELETE"));
 export const updateProfile = operation("updateProfile", ({name,bio,location,avatar,preferences}) => request(`/me`, "PATCH", {name,bio,location,avatar,preferences}));
+
+export const getFollowers = operation("getFollowers",async id=>(await request(`/users/${encodeURIComponent(id)}/followers`)).map(String));
