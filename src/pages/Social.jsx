@@ -25,7 +25,10 @@ function Social({ currentUser,onUpdate }) {
   const [error, setError] = useState("");
 
   const [query,setQuery]=useQueryField("usuario"),[editing,setEditing]=useState(false);
-  const matches=community.filter(u=>matchesText(query,[u.name,u.location]));
+  const [followers,setFollowers]=useState([]);
+  const [relation,setRelation]=useQueryField("relacion","todos");
+  const matches=community.filter(u=>matchesText(query,[u.name,u.location]) &&
+    (relation==="todos" || (relation==="seguidos" && u.isFollowing) || (relation==="seguidores" && followers.includes(u.id))));
 
   const [updatingUserId, setUpdatingUserId] = useState(null);
 
@@ -41,14 +44,16 @@ function Social({ currentUser,onUpdate }) {
         setLoading(true);
         setError("");
 
-        const [profileData, communityData] = await Promise.all([
+        const [profileData, communityData, followerIds] = await Promise.all([
           userService.getProfile(currentUser.id),
           userService.getCommunity(currentUser.id),
+          userService.getFollowers(currentUser.id),
         ]);
 
         if (active) {
           setProfile(profileData);
           setCommunity(communityData);
+          setFollowers(followerIds);
         }
       } catch (err) {
         if (active) {
@@ -187,6 +192,9 @@ function Social({ currentUser,onUpdate }) {
 
               {/* LISTA DE USUARIOS */}
               <div className="community-list">
+                <label>Mostrar personas<select aria-label="Mostrar personas" className="field" value={relation} onChange={e=>setRelation(e.target.value)}>
+                  <option value="todos">Toda la comunidad</option><option value="seguidores">Mis seguidores</option><option value="seguidos">Mis seguidos</option>
+                </select></label>
                 <label>Buscar usuarios<input className="field" value={query} onChange={e=>setQuery(e.target.value)}/></label>
                 {!matches.length&&<p>No se encontraron usuarios.</p>}
                 {matches.map((user) => {
@@ -271,5 +279,3 @@ function Social({ currentUser,onUpdate }) {
 }
 
 export default Social;
-
-

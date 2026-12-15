@@ -3,11 +3,11 @@ import {checkMap} from "./map-checks.mjs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import {Buffer} from "node:buffer";
 import process from "node:process";
 import { chromium } from "playwright-core";
-import { preview } from "vite";
+import { build, preview } from "vite";
 
 const executablePath = [process.env.BROWSER_PATH,
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -16,7 +16,9 @@ const executablePath = [process.env.BROWSER_PATH,
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 ].find(path => path && existsSync(path));
 assert(executablePath,"Define BROWSER_PATH con la ruta del navegador Chromium.");
-const server = await preview({preview:{host:"127.0.0.1",port:0,open:false}});
+const outDir=mkdtempSync(join(tmpdir(),"tacnago-ui-"));
+await build({define:{"import.meta.env.VITE_DATA_MODE":JSON.stringify("mock")},build:{outDir},logLevel:"error"});
+const server = await preview({build:{outDir},preview:{host:"127.0.0.1",port:0,open:false}});
 let browser;
 try {
   browser=await chromium.launch({headless:true,executablePath,args:["--no-proxy-server"]});
@@ -145,5 +147,5 @@ try {
   await go("/rutas/2");await heading("No se encontró la ruta");
   assert.deepEqual(errors,[]);
   console.log("OK · acceso, roles, filtros, mapa sin red, reseña, favoritos, historial, perfiles, preferencias, CRUD con foto, administración y responsive.");
-} finally {await browser?.close();await server.close();}
-
+} finally {await browser?.close();await server.close();  rmSync(outDir,{recursive:true,force:true});
+}

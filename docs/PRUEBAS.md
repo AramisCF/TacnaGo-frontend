@@ -1,5 +1,30 @@
 # Informe de verificación de Tacna GO
 
+## Verificación full stack del 11 de diciembre de 2026
+
+El entorno integrado utilizó Chrome, Vite, Uvicorn y la copia PostgreSQL de QA restaurada de Supabase. La API de la suite de navegador se inició en loopback con un identificador aleatorio de ejecución que el cliente verificó antes de registrarse. Las operaciones de escritura se realizaron con identidades nuevas de QA.
+
+| Verificación ejecutada | Resultado observado |
+|---|---|
+| `npm run build` | Correcto. Vite transformó 2001 módulos. |
+| `npm run lint` | Correcto. |
+| `npm test` | 8 pruebas aprobadas de cliente HTTP y dominio mock. |
+| `python -m pytest` | 2 pruebas integrales aprobadas, sin omisiones, con 11 avisos de dependencias o compatibilidad. Cubren múltiples operaciones HTTP sobre PostgreSQL. |
+| `npm run test:ui:api` | Chrome completó el recorrido real con autor, visitante y administrador. Inicio se comprobó a 320, 390, 768 y 1280 px. |
+| `npm run test:ui` | Chrome aprobó la regresión mock en un build temporal. La cabecera y el feed se probaron en siete anchos. El desfase máximo medido entre punto y polilínea fue de 0,52 px. |
+
+### Operaciones acreditadas en la copia
+
+- **Identidad y permisos.** Registro, login, validación tras recarga, logout con revocación, rechazo de una operación administrativa desde una cuenta normal y rechazo de edición o borrado de una ruta ajena.
+- **Rutas y mapas.** Carga de las rutas restauradas, selección de POI, creación, verificación directa de propietario y título en PostgreSQL, lectura tras recarga, edición y eliminación del registro propio. La prueba de API compara las coordenadas GeoJSON con los puntos enviados. Chrome comprobó los marcadores.
+- **Fotos.** La API aceptó imágenes PNG, JPEG y WebP y sirvió JPEG decodificable con las dimensiones esperadas. Rechazó archivos inválidos, de más de 5 MB, una lista de cinco fotos y el intento de asociar fotos de otra cuenta. Se comprobó el orden tras editar y el 404 para borradores, fotos retiradas y rutas eliminadas. Chrome verificó que la imagen cargada tenía píxeles tanto en la publicación de Inicio como en el detalle.
+- **Comunidad, biblioteca e historial.** Se probó la relación entre dos cuentas, incluida la idempotencia del seguimiento. Chrome abrió el perfil publicado, filtró seguidores y seguidos, guardó una ruta en una colección, recargó la vista y consultó una recorrida. La API verificó activar y quitar likes y favoritos, visibilidad pública y propiedad de colecciones.
+- **Reseñas, notificaciones y moderación.** La API verificó voto único, edición, promedio, eliminación y lectura individual y masiva de alertas. Chrome probó el reporte de una reseña por un tercero, el envío de una incidencia, la aprobación del reporte y el cierre de esa incidencia desde el panel administrativo.
+
+Dos ejecuciones intermedias de Chrome detectaron una etiqueta ambigua y un selector de seguimiento que coincidía con varias cuentas de QA. Se corrigieron la etiqueta del producto y el alcance del selector de la suite. El recorrido completo posterior terminó correctamente.
+
+Las cuentas y datos auxiliares de QA pueden permanecer en la copia local. Las pruebas no acreditan el despliegue de FastAPI en Internet, la integración con un bucket de Supabase Storage, las políticas de acceso directo de Supabase ni la disponibilidad de producción. [Entorno e instrucciones](INTEGRACION_BACKEND_REAL.md).
+
 ## Resultados del 4 de diciembre de 2026
 
 | Verificación | Resultado observado |
@@ -78,3 +103,11 @@ Los contadores de producción, la geometría vial real, las notificaciones entre
 La implementación conserva los puntos de entrada de las ocho páginas originales y los componentes de tarjeta y navegación. Se actualizaron App, main, estilos, las páginas de acceso, catálogo, edición, detalle, perfil, Mis Rutas, historial y alertas, mockData, la configuración de lint, los scripts npm, la identidad en index.html y favicon y el README. Los paquetes de mapas y de pruebas están fijados en el lockfile existente.
 
 Se añadieron las páginas Admin, Favoritos y PublicProfile, los componentes de mapa y miniatura, editor de perfil, interacciones, reportes e incidencias, los hooks de filtros y acciones y los estilos compartidos de diseño. El árbol de services incorpora apiClient, servicios de autenticación, usuarios, rutas, reseñas, favoritos, historial, notificaciones, incidencias y administración, además de catálogo, geografía, imágenes y almacén mock. La carpeta tests contiene las suites de servicios, contrato HTTP, moderación y Chrome. El contrato, la matriz, el informe y .env.example acompañan al código.
+
+## Presentación local · 11 de diciembre de 2026
+
+Se repitió el seed dentro de una transacción de solo lectura. Detectó la instalación previa. Las huellas SHA-256 del contenido de las 22 tablas coincidieron con las obtenidas antes de la ejecución.
+
+Se iniciaron React, FastAPI y Chrome en dos pasadas independientes. En ambas, Lucía entró, recargó, consultó las 12 rutas y vio únicamente la colección pública de Aramis. Administración devolvió HTTP 403 a Lucía. La ruta 50 cargó la fotografía desde FastAPI y mostró sus marcadores. Elena accedió al panel, que devolvió HTTP 200 y mostró 8 usuarios, 12 rutas, 2 reportes y 3 incidencias. Las peticiones externas del navegador estuvieron bloqueadas. La prueba de mapa cubrió los marcadores locales.
+
+El rollback de cada pasada conservó la sesión anterior. Las huellas de las 22 tablas y las 241 filas coincidieron después de ambas ejecuciones. Build y lint finalizaron correctamente. Las ocho pruebas de npm pasaron.

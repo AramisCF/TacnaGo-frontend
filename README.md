@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Abrir la dirección local que muestra Vite. Con dependencias ya instaladas basta el segundo comando. El modo mock funciona por defecto. La pestaña conserva sus datos al recargar. Una sesión nueva de navegador aislada empieza con las muestras iniciales. Usar únicamente información y credenciales ficticias para registrar perfiles de demostración.
+Abrir la dirección local que muestra Vite. Con dependencias ya instaladas basta el segundo comando. El modo API es el predeterminado. Inicia primero el backend contra la copia de QA según la [guía integrada](docs/INTEGRACION_BACKEND_REAL.md). Para usar las cuentas de demostración siguientes, selecciona `VITE_DATA_MODE=mock` en `.env.local` y reinicia Vite. En el modo mock, la pestaña conserva sus datos al recargar. Una sesión nueva de navegador aislada empieza con las muestras iniciales. Usar únicamente información y credenciales ficticias para registrar perfiles de demostración.
 
 | Perfil | Correo | Contraseña demo |
 |---|---|---|
@@ -38,10 +38,11 @@ npm run lint
 npm test
 npm run build
 npm run test:ui
+npm run test:ui:api
 npm run preview
 ```
 
-La suite de navegador ejecuta el build de dist en un servidor temporal de loopback, con un perfil aislado de Chrome, Chromium o Edge. Busca el ejecutable en ubicaciones habituales o admite la variable BROWSER_PATH. El mapa usa mosaicos de prueba y un fallo de red controlado durante estas pruebas.
+La suite `test:ui` compila el modo mock en una carpeta temporal y lo ejecuta en un servidor temporal de loopback, con un perfil aislado de Chrome, Chromium o Edge. Busca el ejecutable en ubicaciones habituales o admite la variable BROWSER_PATH. El mapa usa mosaicos de prueba y un fallo de red controlado durante estas pruebas.
 
 ## Estructura y entrega
 
@@ -61,3 +62,7 @@ Leaflet y React Leaflet proporcionan el mapa y sus controles. Playwright Core es
 Las capturas de las cuatro páginas principales y la comparación móvil/escritorio de Inicio están en [capturas de la comunidad](docs/capturas/comunidad/).
 
 Consultar la [matriz](docs/MATRIZ.md), el [informe de pruebas](docs/PRUEBAS.md) y el [contrato frontend–backend](docs/FRONTEND_BACKEND_HANDOFF.md).
+
+## Presentación universitaria local
+
+El [manual de presentación](docs/PRESENTACION.md) contiene el arranque en modo API, las cuentas, el catálogo y las instrucciones para pgAdmin.

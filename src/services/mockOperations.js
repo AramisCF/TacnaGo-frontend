@@ -36,6 +36,8 @@ export function createMockApi(initial) {
     delete db.likes[id];
   }
   const changes={
+    deleteReview(id,owner){const r=route(id);db.reviews=db.reviews.filter(v=>v.routeId!==id||v.userId!==owner);aggregate(r);},
+    deleteCollection(id,owner){const lib=library(owner);lib.collections=lib.collections.filter(c=>c.id!==id);return lib;},
     updateProfile(data,id){
       if(!data.name?.trim())fail("Escribe tu nombre.");
       Object.assign(user(id),{name:data.name.trim(),bio:data.bio,location:data.location,avatar:data.avatar,preferences:data.preferences});
@@ -102,6 +104,7 @@ export function createMockApi(initial) {
     }
   };
   const reads={
+    getFollowers:id=>Object.keys(db.following).filter(follower=>db.following[follower].includes(id)),
     getRoutes:owner=>visible().map(r=>({...r,liked:(db.likes[r.id]||[]).includes(owner),likeCount:(db.likes[r.id]||[]).length})),getMyRoutes:id=>visible().filter(r=>r.creatorId===id),getUserRoutes:id=>visible().filter(r=>r.creatorId===id),
     getRouteById:(id,owner)=>({...route(id),liked:(db.likes[id]||[]).includes(owner),likeCount:(db.likes[id]||[]).length}),
     getUserById:profile,getProfile:profile,getCommunity:id=>db.users.filter(u=>u.id!==id&&u.role!=="admin"&&u.status==="active").map(u=>({...profile(u.id),isFollowing:(db.following[id]||[]).includes(u.id)})),
